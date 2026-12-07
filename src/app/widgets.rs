@@ -1,6 +1,7 @@
 //! Drawing helpers: icons, buttons, dropdowns, tiles, modals and the footers of dialogs.
 
 use crate::model::currency;
+use crate::lucide;
 use crate::theme::{self, Btn, Pal};
 use eframe::egui::{
     self, text::LayoutJob, Align2, Color32, CursorIcon, FontId, Frame, Id, Margin, Order, Painter, Pos2, Rect, Response, Sense,
@@ -63,54 +64,17 @@ pub enum Icon {
     Calendar,
 }
 
-/// Draws a line icon centred at `c` within a `size`×`size` box.
+/// Draws a Lucide icon centred at `c` within a `size`×`size` box.
 pub fn icon(p: &Painter, ic: Icon, c: Pos2, size: f32, col: Color32) {
-    let s = size / 2.0;
-    let st = Stroke::new(1.5, col);
-    let line = |a: Pos2, b: Pos2| p.line_segment([a, b], st);
-    match ic {
-        Icon::Gear => {
-            p.circle_stroke(c, s * 0.45, st);
-            for i in 0..8 {
-                let a = i as f32 * std::f32::consts::TAU / 8.0;
-                let d = vec2(a.cos(), a.sin());
-                line(c + d * (s * 0.68), c + d * (s * 0.98));
-            }
-            p.circle_stroke(c, s * 0.75, st);
-        }
-        Icon::Link => {
-            // The "open in browser" arrow: a box with an arrow leaving its corner.
-            let b = Rect::from_center_size(c + vec2(-s * 0.1, s * 0.1), vec2(s * 1.3, s * 1.3));
-            line(b.left_top(), b.left_bottom());
-            line(b.left_bottom(), b.right_bottom());
-            line(b.right_bottom(), pos2(b.right(), b.center().y + s * 0.1));
-            line(b.left_top(), pos2(b.center().x - s * 0.1, b.top()));
-            let t = c + vec2(s * 0.7, -s * 0.7);
-            line(c + vec2(-s * 0.05, s * 0.05), t);
-            line(t, t + vec2(-s * 0.55, 0.0));
-            line(t, t + vec2(0.0, s * 0.55));
-        }
-        Icon::Left => {
-            line(c + vec2(s * 0.25, -s * 0.6), c + vec2(-s * 0.3, 0.0));
-            line(c + vec2(-s * 0.3, 0.0), c + vec2(s * 0.25, s * 0.6));
-        }
-        Icon::Right => {
-            line(c + vec2(-s * 0.25, -s * 0.6), c + vec2(s * 0.3, 0.0));
-            line(c + vec2(s * 0.3, 0.0), c + vec2(-s * 0.25, s * 0.6));
-        }
-        Icon::Back => {
-            line(c + vec2(s * 0.7, 0.0), c + vec2(-s * 0.7, 0.0));
-            line(c + vec2(-s * 0.7, 0.0), c + vec2(-s * 0.1, -s * 0.6));
-            line(c + vec2(-s * 0.7, 0.0), c + vec2(-s * 0.1, s * 0.6));
-        }
-        Icon::Calendar => {
-            let r = Rect::from_center_size(c + vec2(0.0, s * 0.1), vec2(s * 1.6, s * 1.45));
-            p.rect_stroke(r, 3.0, st, StrokeKind::Inside);
-            line(pos2(r.left(), r.top() + s * 0.45), pos2(r.right(), r.top() + s * 0.45));
-            line(pos2(r.left() + s * 0.45, r.top() - s * 0.2), pos2(r.left() + s * 0.45, r.top() + s * 0.2));
-            line(pos2(r.right() - s * 0.45, r.top() - s * 0.2), pos2(r.right() - s * 0.45, r.top() + s * 0.2));
-        }
-    }
+    let lucide_icon = match ic {
+        Icon::Gear => lucide::Icon::Settings,
+        Icon::Link => lucide::Icon::ExternalLink,
+        Icon::Left => lucide::Icon::ChevronLeft,
+        Icon::Right => lucide::Icon::ChevronRight,
+        Icon::Back => lucide::Icon::ArrowLeft,
+        Icon::Calendar => lucide::Icon::Calendar,
+    };
+    lucide::paint(p, lucide_icon, c, size, col);
 }
 
 /// A square quiet icon button (hover fill, pointing hand).
@@ -122,27 +86,13 @@ pub fn icon_button(ui: &mut Ui, ic: Icon, side: f32, p: &Pal) -> Response {
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// A circular arrow: about 300 degrees of arc with a clear arrowhead at its end, turned by `turn` radians.
-pub fn refresh_glyph(p: &Painter, c: Pos2, size: f32, col: Color32, turn: f32) {
-    let r = size * 0.36;
-    let st = Stroke::new(1.6, col);
-    let sweep = 300.0_f32.to_radians();
-    let a0 = -std::f32::consts::FRAC_PI_2 + 0.9 + turn; // the gap sits at the top right
-    let a1 = a0 + sweep;
-    let n = 28;
-    let at = |a: f32| c + vec2(a.cos(), a.sin()) * r;
-    let pts: Vec<Pos2> = (0..=n).map(|i| at(a0 + sweep * i as f32 / n as f32)).collect();
-    p.add(egui::Shape::line(pts, st));
-    // The arrowhead: tip a little past the end of the arc, wings 150 degrees back from the direction of travel.
-    let tip = at(a1);
-    let dir = vec2(-a1.sin(), a1.cos());
-    let head = size * 0.30;
-    for sign in [-1.0_f32, 1.0] {
-        let ang = 150.0_f32.to_radians() * sign;
-        let (sn, cs) = ang.sin_cos();
-        let wing = vec2(dir.x * cs - dir.y * sn, dir.x * sn + dir.y * cs) * head;
-        p.line_segment([tip, tip + wing], st);
-    }
+/// Lucide `refresh-cw` turned by `turn` radians around the centre of its box (the glyph is laid out in a
+/// `size` x `size` row, so the centre of the row is the centre of the icon and nothing wobbles).
+pub fn refresh_spinner(p: &Painter, c: Pos2, size: f32, col: Color32, turn: f32) {
+    let galley = p.layout_no_wrap(lucide::Icon::RefreshCw.glyph().to_string(), lucide::font_id(size), col);
+    let pos = c - galley.size() / 2.0;
+    let shape = egui::epaint::TextShape::new(pos, galley, col).with_angle_and_anchor(turn, egui::Align2::CENTER_CENTER);
+    p.add(shape);
 }
 
 /// The refresh button: a circular arrow that turns and is disabled while `busy`. Returns `true` when clicked.
@@ -156,7 +106,11 @@ pub fn refresh_button(ui: &mut Ui, side: f32, busy: bool, tip: &str, p: &Pal) ->
     } else {
         (theme::mix(p.text2, p.text, t), 0.0)
     };
-    refresh_glyph(ui.painter(), rect.center(), side * 0.55, col, turn);
+    if busy {
+        refresh_spinner(ui.painter(), rect.center(), side * 0.55, col, turn);
+    } else {
+        lucide::paint(ui.painter(), lucide::Icon::RefreshCw, rect.center(), side * 0.55, col);
+    }
     let resp = resp.on_hover_text(tip);
     if busy { false } else { resp.on_hover_cursor(CursorIcon::PointingHand).clicked() }
 }

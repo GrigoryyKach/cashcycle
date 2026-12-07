@@ -7,6 +7,7 @@ mod demo;
 mod fmt;
 #[allow(dead_code)]
 mod i18n;
+mod lucide;
 mod model;
 #[allow(dead_code)]
 mod nimvoro;

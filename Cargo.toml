@@ -1,6 +1,6 @@
 [package]
 name = "cashcycle"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 build = "build.rs"
 description = "A clear tracker of your subscriptions and what they cost"
